@@ -391,17 +391,23 @@ textarea { border-radius: 14px !important; }
 /* ══════════ END FIGMA THEME ══════════ */
 
 /* 待辦清單（榮哥動起來）第17項下拉 */
-.todo-box { display: none; width: calc(100% - 20px); margin: 0 10px 12px 10px; padding: 4px 12px; box-sizing: border-box; background: #fff; border: 1.5px solid #e6e6e6; border-radius: 14px; }
+.check-item.has-todo { position: relative; }
+.check-item.todo-caret, .todo-caret { font-size: 13px; color: #666; line-height: 1; padding: 4px 2px; margin-left: 2px; flex: 0 0 auto; cursor: pointer; transition: transform .18s ease; -webkit-tap-highlight-color: transparent; }
+.check-item.todo-open .todo-caret { transform: rotate(180deg); color: #000; }
+.check-item.todo-open { border-radius: 22px !important; opacity: 1 !important; background: #f7f7f5 !important; border-color: #dcdcdc !important; box-shadow: none !important; }
+.check-item.todo-open .item-text, .check-item.todo-open .item-num { color: #161616 !important; }
+.check-item.todo-open .cb { background: #000 !important; border-color: #000 !important; color: #fff !important; }
+.todo-box { display: none; flex: 0 0 100%; width: auto; margin: 0 12px 12px 12px; padding: 2px 14px; box-sizing: border-box; background: #fff; border: 1px solid #ececec; border-radius: 14px; }
 .todo-box.open { display: block; }
-.todo-box .todo-row { display: flex; align-items: center; gap: 10px; padding: 10px 2px; font-size: 14px; color: #161616; cursor: pointer; border-bottom: 1px solid #f0f0f0; }
+.todo-box .todo-row { display: flex; align-items: center; gap: 11px; padding: 11px 0; font-size: 14px; line-height: 1.35; color: #161616; cursor: pointer; border-bottom: 1px solid #f1f1f1; -webkit-tap-highlight-color: transparent; }
 .todo-box .todo-row:last-child { border-bottom: none; }
-.todo-box .todo-row:active { background: #f4f4f4; border-radius: 8px; }
-.todo-box .todo-cb { width: 20px; height: 20px; border: 1.5px solid #bbb; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; flex-shrink: 0; }
+.todo-box .todo-row:active { background: #f7f7f5; }
+.todo-box .todo-cb { width: 20px; height: 20px; border: 1.6px solid #bdbdbd; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; color: #fff; flex-shrink: 0; box-sizing: border-box; }
 .todo-box .todo-row.done .todo-cb { background: #111; border-color: #111; }
-.todo-box .todo-tx { flex: 1; word-break: break-word; }
-.todo-box .todo-row.done .todo-tx { text-decoration: line-through; color: #aaa; }
-.todo-box .todo-due { font-size: 12px; color: #999; flex-shrink: 0; }
-.todo-box .todo-empty { padding: 8px 2px; font-size: 13px; color: #999; }
+.todo-box .todo-tx { flex: 1; min-width: 0; word-break: break-word; }
+.todo-box .todo-row.done .todo-tx { text-decoration: line-through; color: #b0b0b0; }
+.todo-box .todo-due { font-size: 11.5px; color: #7a6a4a; background: #f4ecd6; padding: 3px 8px; border-radius: 999px; flex-shrink: 0; white-space: nowrap; }
+.todo-box .todo-empty { padding: 14px 0; font-size: 13px; color: #999; text-align: center; }
 
 </style>
 </head>
@@ -845,7 +851,19 @@ function render() {
         `${i > 0 ? `<button class="note-btn" data-idx="${i}">📝</button>` : ''}` +
       `</div>` +
       `<div class="note-area" id="noteArea${i}" data-idx="${i}">${nhExtra}<textarea data-idx="${i}" placeholder="寫備註...">${esc(notes)}</textarea><button class="note-close-btn" data-idx="${i}">▲</button></div>`;
-    if (isTodoHabit(item)) { div.appendChild(buildTodoBox(item)); }
+    if (isTodoHabit(item)) {
+      div.className += ' has-todo' + (_todoState.open ? ' todo-open' : '');
+      const caret = document.createElement('span');
+      caret.className = 'todo-caret';
+      caret.textContent = '\u25be';
+      caret.setAttribute('role', 'button');
+      caret.setAttribute('aria-label', '展開或收起待辦清單');
+      const _body = div.querySelector('.item-body');
+      const _anchor = _body ? _body.querySelector('.drag-handle') : null;
+      if (_body) { if (_anchor) _body.insertBefore(caret, _anchor); else _body.appendChild(caret); }
+      caret.onclick = (e) => { e.stopPropagation(); if (editMode) return; toggleTodoBox(); };
+      div.appendChild(buildTodoBox(item));
+    }
     if (!ro) {
       div.querySelector('.cb').onclick = (e) => { if (editMode) return; toggle(i); };
       if (item.type !== 'name-picker') {
@@ -1790,6 +1808,11 @@ function toggleTodoBox() {
   render();
 }
 
+function fmtTodoDue(v) {
+  const a = String(v || '').split('-');
+  return (a.length === 3 && a[0].length === 4) ? (Number(a[1]) + '/' + Number(a[2])) : String(v || '');
+}
+
 function buildTodoBox(item) {
   const boxEl = document.createElement('div');
   boxEl.className = 'todo-box' + (_todoState.open ? ' open' : '');
@@ -1807,7 +1830,7 @@ function buildTodoBox(item) {
         const cb = document.createElement('span'); cb.className = 'todo-cb'; cb.textContent = t.completed ? '✓' : '';
         const tx = document.createElement('span'); tx.className = 'todo-tx'; tx.textContent = t.text;
         row.appendChild(cb); row.appendChild(tx);
-        if (t.due) { const dd = document.createElement('span'); dd.className = 'todo-due'; dd.textContent = t.due; row.appendChild(dd); }
+        if (t.due) { const dd = document.createElement('span'); dd.className = 'todo-due'; dd.textContent = fmtTodoDue(t.due); row.appendChild(dd); }
         row.onclick = async (e) => {
           e.stopPropagation();
           t.completed = !t.completed; t._u = Date.now();

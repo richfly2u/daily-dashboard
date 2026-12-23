@@ -566,7 +566,7 @@ const BOARD_DISPLAY = { 'alan': '養成好習慣' };  // 顯示名稱
 const DISPLAY_TO_KEY = Object.assign(Object.fromEntries(Object.entries(BOARD_DISPLAY).map(([k, v]) => [v, k])), { '好習慣': 'alan' });  // 顯示名 → 板名
 const EPOCH = new Date('2025-01-01');
 
-const REFLECT_BASE = '2026-12-23';
+const REFLECT_BASE = '2026-12-24';
 const REFLECT_TOPICS = ['持戒精進不懈怠', '聞過則喜要虛心', '寬宏大量待人心', '隱惡揚善存善心', '推功攬過要低心'];
 function reflectThemeFor(dateStr) {
   const t = Date.parse(String(dateStr) + 'T00:00:00Z');

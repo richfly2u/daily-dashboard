@@ -560,6 +560,22 @@ const BOARD_DISPLAY = { 'alan': '養成好習慣' };  // 顯示名稱
 const DISPLAY_TO_KEY = Object.assign(Object.fromEntries(Object.entries(BOARD_DISPLAY).map(([k, v]) => [v, k])), { '好習慣': 'alan' });  // 顯示名 → 板名
 const EPOCH = new Date('2025-01-01');
 
+const REFLECT_BASE = '2026-12-23';
+const REFLECT_TOPICS = ['持戒精進不懈怠', '聞過則喜要虛心', '寬宏大量待人心', '隱惡揚善存善心', '推功攬過要低心'];
+function reflectThemeFor(dateStr) {
+  const t = Date.parse(String(dateStr) + 'T00:00:00Z');
+  const b = Date.parse(REFLECT_BASE + 'T00:00:00Z');
+  if (isNaN(t) || isNaN(b)) return REFLECT_TOPICS[0];
+  const days = Math.floor((t - b) / 86400000);
+  const i = ((Math.floor(days / 3) % REFLECT_TOPICS.length) + REFLECT_TOPICS.length) % REFLECT_TOPICS.length;
+  return REFLECT_TOPICS[i];
+}
+function reflectTextFor(dateStr) { return '睡前反省：' + reflectThemeFor(dateStr); }
+function displayTextFor(item, dateStr) {
+  const tx = item && item.text ? String(item.text) : '';
+  if (tx.indexOf('睡前反省') === 0) return reflectTextFor(dateStr);
+  return tx;
+}
 function dk(d) { return d.toISOString().slice(0,10); }
 function today() { return dk(new Date()); }
 
@@ -788,7 +804,8 @@ function render() {
   list.className = 'checklist' + (editMode ? ' edit-mode' : '');
   list.innerHTML = '';
   items.forEach((item, i) => {
-    const text = item.text, done = item.done, notes = item.notes || '';
+    const done = item.done, notes = item.notes || '';
+    const text = displayTextFor(item, key);
     const locked = item.locked !== false;
     const div = document.createElement('div');
     const ro = !isToday || dk(currentDate) < today();
@@ -877,7 +894,7 @@ function render() {
       if (!textSpan || textSpan.tagName==='INPUT') return;
       const isNp = item.type === 'name-picker';
       const inp = document.createElement('input');
-      inp.type='text'; inp.className='item-text-input'; inp.value=isNp ? item.text : item.text;
+      inp.type='text'; inp.className='item-text-input'; inp.value=isNp ? item.text : text;
       inp.maxLength=60;
       textSpan.replaceWith(inp);
       inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);

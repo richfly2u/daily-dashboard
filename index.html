@@ -1745,44 +1745,6 @@ setTimeout(() => {
   const ls = document.getElementById('loginScreen');
   if (ls) ls.style.display = 'flex';
 }, 15000);
-</script>
-<script>
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
-
-// 強制更新：清掉 Service Worker 與所有快取後重載（手機拿到舊版時用這個）
-document.addEventListener('DOMContentLoaded', () => {
-  const fu = document.getElementById('forceUpdate');
-  if (!fu) return;
-  fu.addEventListener('click', async e => {
-    e.preventDefault();
-    fu.textContent = '更新中…';
-    try {
-      if ('serviceWorker' in navigator) {
-        const rs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(rs.map(r => r.unregister()));
-      }
-      if (window.caches) {
-        const ks = await caches.keys();
-        await Promise.all(ks.map(k => caches.delete(k)));
-      }
-    } catch (err) {}
-    location.replace(location.pathname + '?u=' + Date.now());
-  });
-});
-
-// 個人平台整合：開關全螢幕 iframe
-document.addEventListener('DOMContentLoaded', () => {
-  const openBtn = document.getElementById('ppOpenBtn');
-  const overlay = document.getElementById('ppOverlay');
-  const frame = overlay ? overlay.querySelector('iframe') : null;
-
-  if (openBtn) openBtn.addEventListener('click', () => {
-    if (frame) frame.src = frame.src; // 重載最新
-    overlay.style.display = 'block';
-  });
-});
 // ===== 第17項「檢視待辦事項」下拉清單（資料來源：榮哥動起來 /pp-backup/sync）=====
 const PP_TODO_API = 'https://kindhome.net/pp-backup/sync';
 const PP_TODO_KEY = 'sV9q8JzI2r_OYzHqjxLYnSTGgqxguHZg';
@@ -1845,6 +1807,44 @@ function buildTodoBox(item) {
   }
   return boxEl;
 }
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// 強制更新：清掉 Service Worker 與所有快取後重載（手機拿到舊版時用這個）
+document.addEventListener('DOMContentLoaded', () => {
+  const fu = document.getElementById('forceUpdate');
+  if (!fu) return;
+  fu.addEventListener('click', async e => {
+    e.preventDefault();
+    fu.textContent = '更新中…';
+    try {
+      if ('serviceWorker' in navigator) {
+        const rs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(rs.map(r => r.unregister()));
+      }
+      if (window.caches) {
+        const ks = await caches.keys();
+        await Promise.all(ks.map(k => caches.delete(k)));
+      }
+    } catch (err) {}
+    location.replace(location.pathname + '?u=' + Date.now());
+  });
+});
+
+// 個人平台整合：開關全螢幕 iframe
+document.addEventListener('DOMContentLoaded', () => {
+  const openBtn = document.getElementById('ppOpenBtn');
+  const overlay = document.getElementById('ppOverlay');
+  const frame = overlay ? overlay.querySelector('iframe') : null;
+
+  if (openBtn) openBtn.addEventListener('click', () => {
+    if (frame) frame.src = frame.src; // 重載最新
+    overlay.style.display = 'block';
+  });
+});
 </script>
 </body>
 </html>

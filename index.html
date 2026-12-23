@@ -1794,8 +1794,11 @@ function buildTodoBox(item) {
         row.onclick = async (e) => {
           e.stopPropagation();
           t.completed = !t.completed; t._u = Date.now();
-          item.done = _todoState.todos.some(x => x.completed);
-          item.u = Date.now();
+          const _curDay = cache[dk(currentDate)];
+          const _curItem = _curDay && _curDay.items ? _curDay.items.find(x => isTodoHabit(x)) : null;
+          const _target = _curItem || item;
+          _target.done = _todoState.todos.some(x => x.completed);
+          _target.u = Date.now();
           render(); scheduleSave();
           try {
             await fetch(PP_TODO_API, { method: 'POST', headers: { 'X-Key': PP_TODO_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { items: { todo: [t] } } }) });

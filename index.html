@@ -390,6 +390,23 @@ textarea { border-radius: 14px !important; }
 
 /* ══════════ END FIGMA THEME ══════════ */
 
+/* 待辦清單（榮哥動起來）檢視彈窗 */
+#todoModal { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; padding: 16px; }
+#todoModal.open { display: flex; }
+#todoModal .todo-card { background: rgba(30,30,52,0.97); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(168,85,247,0.3); border-radius: 20px; width: 100%; max-width: 420px; max-height: 78vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 8px 40px rgba(0,0,0,0.6); }
+#todoModal .todo-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; font-size: 16px; font-weight: 700; color: #e8e8ed; border-bottom: 1px solid rgba(255,255,255,0.1); }
+#todoModal .todo-x { background: none; border: none; color: #a78bfa; font-size: 18px; padding: 4px 10px; cursor: pointer; border-radius: 8px; }
+#todoModal .todo-list { overflow-y: auto; padding: 4px 0; -webkit-overflow-scrolling: touch; }
+#todoModal .todo-row { display: flex; align-items: center; gap: 12px; padding: 13px 18px; font-size: 15px; color: #e8e8ed; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.06); }
+#todoModal .todo-row:active { background: rgba(168,85,247,0.18); }
+#todoModal .todo-cb { width: 22px; height: 22px; border: 1.5px solid #8b8ba8; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #fff; flex-shrink: 0; }
+#todoModal .todo-row.done .todo-cb { background: linear-gradient(135deg,#6c5ce7,#a855f7); border-color: #a855f7; }
+#todoModal .todo-tx { flex: 1; word-break: break-word; }
+#todoModal .todo-row.done .todo-tx { text-decoration: line-through; color: #777; }
+#todoModal .todo-due { font-size: 12px; color: #888; flex-shrink: 0; }
+#todoModal .todo-empty { padding: 28px 18px; text-align: center; color: #888; font-size: 14px; }
+#todoModal .todo-foot { padding: 10px 18px; font-size: 12px; color: #777; text-align: center; border-top: 1px solid rgba(255,255,255,0.08); }
+
 </style>
 </head>
 <body>
@@ -818,7 +835,7 @@ function render() {
     if (!ro) {
       div.querySelector('.cb').onclick = (e) => { if (editMode) return; toggle(i); };
       if (item.type !== 'name-picker') {
-        div.querySelector('.item-text').onclick = (e) => { if (editMode) return; toggle(i); };
+        div.querySelector('.item-text').onclick = (e) => { if (editMode) return; if (isTodoHabit(item)) { openTodoModal(); return; } toggle(i); };
       } else {
         // Click on name-picker item: toggles done (checkmark) + care heart together
         div.querySelector('.item-text').onclick = (e) => {
@@ -874,7 +891,7 @@ function render() {
         span.className = 'item-text' + (isNp ? ' name-picker' : '');
         span.textContent = isNp ? '👤 ' + (v||item.text) : (v||item.text);
         inp.replaceWith(span);
-        if (!isNp) span.onclick = () => toggle(i);
+        if (!isNp) span.onclick = () => { if (isTodoHabit(item)) { openTodoModal(); return; } toggle(i); };
       };
       inp.onblur = save;
       inp.onkeydown = e2 => { if (e2.key==='Enter') { e2.preventDefault(); inp.blur(); } };
@@ -1769,6 +1786,62 @@ document.addEventListener('DOMContentLoaded', () => {
     overlay.style.display = 'block';
   });
 });
+// ===== 待辦事項檢視彈窗（資料來源：榮哥動起來 雲端同步 /pp-backup/sync）=====
+const PP_TODO_API = 'https://kindhome.net/pp-backup/sync';
+const PP_TODO_KEY = 'sV9q8JzI2r_OYzHqjxLYnSTGgqxguHZg';
+function isTodoHabit(item) { return !!(item && (item.text || '').trim().startsWith('檢視待辦事項')); }
+let _todoModal = null;
+function todoModal() {
+  if (_todoModal) return _todoModal;
+  const ov = document.createElement('div');
+  ov.id = 'todoModal';
+  ov.innerHTML = '<div class="todo-card">'
+    + '<div class="todo-head"><span>待辦事項</span><button class="todo-x">✕</button></div>'
+    + '<div class="todo-list" id="todoList"></div>'
+    + '<div class="todo-foot">點一下項目可標記完成／未完成</div></div>';
+  document.body.appendChild(ov);
+  ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('open'); });
+  ov.querySelector('.todo-x').onclick = () => ov.classList.remove('open');
+  _todoModal = ov;
+  return ov;
+}
+async function openTodoModal() {
+  const ov = todoModal();
+  ov.classList.add('open');
+  const list = ov.querySelector('#todoList');
+  list.innerHTML = '<div class="todo-empty">讀取中…</div>';
+  try {
+    const r = await fetch(PP_TODO_API, { headers: { 'X-Key': PP_TODO_KEY }, cache: 'no-store' });
+    const j = await r.json();
+    const todos = (j && j.data && j.data.items && j.data.items.todo) || [];
+    renderTodoList(todos);
+  } catch (e) { list.innerHTML = '<div class="todo-empty">讀取失敗，請稍後再試</div>'; }
+}
+function renderTodoList(todos) {
+  const ov = todoModal();
+  const list = ov.querySelector('#todoList');
+  const items = (todos || []).filter(t => t && t.text);
+  if (!items.length) { list.innerHTML = '<div class="todo-empty">目前沒有待辦事項</div>'; return; }
+  const sorted = items.filter(t => !t.completed).concat(items.filter(t => t.completed));
+  list.innerHTML = '';
+  sorted.forEach(t => {
+    const row = document.createElement('div');
+    row.className = 'todo-row' + (t.completed ? ' done' : '');
+    const cb = document.createElement('span'); cb.className = 'todo-cb'; cb.textContent = t.completed ? '✓' : '';
+    const tx = document.createElement('span'); tx.className = 'todo-tx'; tx.textContent = t.text;
+    row.appendChild(cb); row.appendChild(tx);
+    if (t.due) { const d = document.createElement('span'); d.className = 'todo-due'; d.textContent = t.due; row.appendChild(d); }
+    row.onclick = async () => {
+      t.completed = !t.completed; t._u = Date.now();
+      row.classList.toggle('done', t.completed);
+      cb.textContent = t.completed ? '✓' : '';
+      try {
+        await fetch(PP_TODO_API, { method: 'POST', headers: { 'X-Key': PP_TODO_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { items: { todo: [t] } } }) });
+      } catch (e) {}
+    };
+    list.appendChild(row);
+  });
+}
 </script>
 </body>
 </html>
